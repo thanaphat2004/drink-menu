@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบสต็อกและยอดขาย (V.3)</title>
+    <style>
+        :root { --primary: #2e7d32; --accent: #d32f2f; --blue: #1976d2; }
+        body { font-family: 'Sarabun', sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; }
+        .container { max-width: 650px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1, h2 { text-align: center; color: var(--primary); margin-top: 10px; }
+        .section { margin-bottom: 30px; border: 1px solid #ddd; padding: 15px; border-radius: 10px; }
+        .category-title { background: #f1f8e9; padding: 8px 12px; border-radius: 5px; margin: 15px 0 5px; font-weight: bold; color: #1b5e20; }
+        .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dotted #ccc; }
+        .controls { display: flex; align-items: center; gap: 8px; }
+        button { padding: 6px 12px; cursor: pointer; border: none; border-radius: 6px; font-weight: bold; transition: 0.2s; }
+        button:active { transform: scale(0.95); }
+        .btn-stock { background: #e0e0e0; color: #333; }
+        .btn-sell { background: var(--primary); color: white; }
+        .btn-delete-item { background: #ffcdd2; color: #c62828; padding: 2px 8px; font-size: 12px; }
+        
+        .sales-history { background: #fffde7; padding: 15px; border-radius: 10px; border: 1px solid #fbc02d; }
+        .history-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e0e0e0; padding: 8px 0; }
+        .total-sales { font-size: 1.3em; font-weight: bold; color: var(--accent); text-align: right; margin-top: 15px; padding-top: 10px; border-top: 2px solid #fbc02d; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🥤 ระบบจัดการสต็อกและยอดขาย</h1>
+
+    <div class="section">
+        <h2>📦 รายการสินค้าในตู้</h2>
+        <div id="app"></div>
+    </div>
+
+    <div class="section sales-history">
+        <h2>🧾 สรุปรายการที่ขายออก</h2>
+        <div id="sales-list">
+            <p style="text-align:center; color: #888;">ยังไม่มีรายการขายในขณะนี้</p>
+        </div>
+        <div id="total-price" class="total-sales">ยอดเงินรวม: 0 บาท</div>
+        <button onclick="clearSales()" style="width:100%; margin-top:15px; background:#9e9e9e; color:white;">🗑️ ล้างประวัติทั้งหมด</button>
+    </div>
+</div>
+
+<script>
+    // รายการเมนูน้ำทั้งหมดจากไฟล์ PDF 
+    let drinkMenu = [
+        { name: "สไปรท์ (ขวดพลาสติก)", price: 18, stock: 0 },
+        { name: "แฟนด้า น้ำเขียว (ขวดพลาสติก)", price: 18, stock: 0 },
+        { name: "แฟนต้า น้ำแดง (ขวดพลาสติก)", price: 18, stock: 0 },
+        { name: "แฟนด้า น้ำส้ม (ขวดพลาสติก)", price: 18, stock: 0 },
+        { name: "แฟนต้า น้ำองุ่น (ขวดพลาสติก)", price: 18, stock: 0 },
+        { name: "โค้ก", price: 20, stock: 0 },
+        { name: "เย็นเย็น เก๊กฮวย", price: 15, stock: 0 },
+        { name: "เย็นเย็น จับเลี้ยง", price: 15, stock: 0 },
+        { name: "เย็นเย็น จับเลี้ยง ขวดใหญ่", price: 20, stock: 0 },
+        { name: "โออิชิ กรีนที", price: 20, stock: 0 },
+        { name: "เกเดอร์เรด ขวดเหลือง", price: 25, stock: 0 },
+        { name: "เกเดอร์เรด ขวดน้ำเงิน", price: 25, stock: 0 },
+        { name: "แฟนด้าแบบขวดแก้ว น้ำแดง", price: 25, stock: 0 },
+        { name: "แฟนด้าแบบขวดแก้ว น้ำส้ม", price: 25, stock: 0 },
+        { name: "แฟนด้าแบบขวดแก้ว น้ำเขียว", price: 25, stock: 0 },
+        { name: "สไปรท์ แบบขวดแก้ว", price: 25, stock: 0 },
+        { name: "โค้ก แบบขวดแก้ว", price: 25, stock: 0 },
+        { name: "มินิทเมท สแปลช น้ำส้ม (ขวดแก้ว)", price: 20, stock: 0 },
+        { name: "มินิทเมท Pulpy น้ำส้ม (ขวดพลาสติก)", price: 25, stock: 0 },
+        { name: "C-vitt", price: 20, stock: 0 },
+        { name: "โซดาสิงห์", price: 15, stock: 0 },
+        { name: "กระทิงแดง", price: 15, stock: 0 },
+        { name: "ลิโพ", price: 15, stock: 0 },
+        { name: "โสมอินซัม", price: 15, stock: 0 },
+        { name: "เบอร์ดี้ Black", price: 20, stock: 0 },
+        { name: "เบอร์ดี้ โรบัสต้า", price: 20, stock: 0 },
+        { name: "เบอร์ดี้ ลาเต้", price: 20, stock: 0 },
+        { name: "เนสกาแฟ ลาเต้", price: 20, stock: 0 },
+        { name: "เนสกาแฟ เอสเปรสโซ", price: 20, stock: 0 },
+        { name: "M spot", price: 15, stock: 0 },
+        { name: "สปอนเซอร์ (กระป๋อง)", price: 20, stock: 0 }
+    ];
+
+    let salesHistory = [];
+
+    function renderApp() {
+        const app = document.getElementById('app');
+        const prices = [...new Set(drinkMenu.map(item => item.price))].sort((a, b) => a - b);
+        
+        app.innerHTML = prices.map(price => `
+            <div class="category-title">หมวดราคา ${price} บาท</div>
+            ${drinkMenu.filter(item => item.price === price).map(item => {
+                const idx = drinkMenu.findIndex(d => d.name === item.name);
+                return `
+                <div class="menu-item">
+                    <div><strong>${item.name}</strong><br><small>สต็อกคงเหลือ: ${item.stock}</small></div>
+                    <div class="controls">
+                        <button class="btn-stock" onclick="changeStock(${idx}, 1)">+ เติม</button>
+                        <button class="btn-sell" onclick="sellItem(${idx})">ขาย</button>
+                    </div>
+                </div>`;
+            }).join('')}
+        `).join('');
+    }
+
+    function changeStock(index, amount) {
+        drinkMenu[index].stock += amount;
+        renderApp();
+    }
+
+    function sellItem(index) {
+        if (drinkMenu[index].stock > 0) {
+            drinkMenu[index].stock -= 1;
+            const hIdx = salesHistory.findIndex(s => s.name === drinkMenu[index].name);
+            if (hIdx > -1) {
+                salesHistory[hIdx].qty += 1;
+            } else {
+                salesHistory.push({ name: drinkMenu[index].name, qty: 1, price: drinkMenu[index].price });
+            }
+            renderApp();
+            renderSales();
+        } else {
+            alert("⚠️ สินค้าในสต็อกหมดแล้วครับ!");
+        }
+    }
+
+    // ฟังก์ชันลบรายการขาย (Refund)
+    function deleteSale(indexInHistory) {
+        const item = salesHistory[indexInHistory];
+        // คืนค่าสต็อกกลับไปในเมนู
+        const menuIdx = drinkMenu.findIndex(d => d.name === item.name);
+        if (menuIdx > -1) {
+            drinkMenu[menuIdx].stock += 1;
+        }
+
+        // ลดจำนวนในประวัติการขาย
+        if (item.qty > 1) {
+            item.qty -= 1;
+        } else {
+            salesHistory.splice(indexInHistory, 1);
+        }
+
+        renderApp();
+        renderSales();
+    }
+
+    function renderSales() {
+        const list = document.getElementById('sales-list');
+        const totalDisp = document.getElementById('total-price');
+        
+        if (salesHistory.length === 0) {
+            list.innerHTML = `<p style="text-align:center; color: #888;">ยังไม่มีรายการขาย</p>`;
+            totalDisp.innerHTML = `ยอดเงินรวม: 0 บาท`;
+            return;
+        }
+
+        let totalMoney = 0;
+        list.innerHTML = salesHistory.map((item, index) => {
+            totalMoney += (item.price * item.qty);
+            return `
+            <div class="history-item">
+                <span><strong>${item.name}</strong> x ${item.qty}</span>
+                <span>
+                    <span style="margin-right:10px;">${item.price * item.qty} บ.</span>
+                    <button class="btn-delete-item" onclick="deleteSale(${index})">ลบ</button>
+                </span>
+            </div>`;
+        }).join('');
+        
+        totalDisp.innerHTML = `ยอดเงินรวม: ${totalMoney} บาท`;
+    }
+
+    function clearSales() {
+        if(confirm("ล้างประวัติการขายทั้งหมด? (ยอดสต็อกจะไม่คืนค่า)")) {
+            salesHistory = [];
+            renderSales();
+        }
+    }
+
+    renderApp();
+</script>
+
+</body>
+</html>
